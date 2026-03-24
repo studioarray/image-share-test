@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Share Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e10;
+    --surface: #18181c;
+    --surface-hover: #222228;
+    --border: #2a2a32;
+    --text: #f0efe8;
+    --text-muted: #8a8a96;
+    --accent: #c8f45c;
+    --accent-dim: #3a4a1a;
+    --danger: #f45c5c;
+    --radius: 14px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    z-index: 9999;
+  }
+
+  .container {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 40px 20px 60px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  header .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    padding: 6px 14px;
+    border-radius: 100px;
+    margin-bottom: 20px;
+  }
+
+  header .badge .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease infinite;
+  }
+
+  h1 {
+    font-family: 'Instrument Serif', serif;
+    font-weight: 400;
+    font-size: 38px;
+    line-height: 1.1;
+    margin-bottom: 10px;
+    letter-spacing: -0.5px;
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Status banners */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .status-bar .icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 16px;
+  }
+
+  .status-bar.supported .icon { background: rgba(200, 244, 92, 0.15); }
+  .status-bar.unsupported .icon { background: rgba(244, 92, 92, 0.15); }
+  .status-bar.warning .icon { background: rgba(244, 200, 92, 0.15); }
+
+  .status-bar .label { color: var(--text-muted); font-size: 12px; }
+  .status-bar .value { font-weight: 700; }
+  .status-bar.supported .value { color: var(--accent); }
+  .status-bar.unsupported .value { color: var(--danger); }
+  .status-bar.warning .value { color: #f4c85c; font-weight: 500; }
+
+  .status-spacer { margin-bottom: 32px; }
+
+  /* Source sections */
+  .source-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .source-section .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  .canvas-wrap {
+    background: #111;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .canvas-wrap canvas {
+    width: 100%;
+    display: block;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-secondary {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .btn-secondary:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary.active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .btn-go {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: rgba(200, 244, 92, 0.3);
+    font-weight: 600;
+  }
+
+  .btn-go:hover {
+    border-color: var(--accent);
+    background: rgba(200, 244, 92, 0.2);
+  }
+
+  /* Fetch section */
+  .fetch-info {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+
+  .fetch-info code {
+    background: var(--bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--accent);
+  }
+
+  /* Divider */
+  .or-divider {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .or-divider::before, .or-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .or-divider span {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+  }
+
+  /* Preview */
+  .preview-area { animation: fadeUp 0.4s ease both; }
+
+  .preview-card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .preview-card img {
+    width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+    display: block;
+    background: #111;
+  }
+
+  .preview-meta {
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .preview-meta .file-info { display: flex; flex-direction: column; gap: 2px; }
+  .preview-meta .filename { font-weight: 600; font-size: 14px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preview-meta .filesize { font-size: 12px; color: var(--text-muted); }
+
+  .btn-remove {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    font-size: 18px;
+  }
+
+  .btn-remove:hover { border-color: var(--danger); color: var(--danger); background: rgba(244, 92, 92, 0.08); }
+
+  /* Share button */
+  .btn-share {
+    width: 100%;
+    padding: 18px;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: #0e0e10;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-share:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(200, 244, 92, 0.25); }
+  .btn-share:active:not(:disabled) { transform: translateY(0); }
+  .btn-share:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-share .shimmer {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%);
+    transform: translateX(-100%);
+    animation: shimmer 2.5s ease infinite;
+  }
+
+  /* Fallback */
+  .fallback-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-top: 20px;
+  }
+
+  .fallback-panel .panel-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .fallback-panel p { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+  .fallback-panel .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 10px 18px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+
+  .fallback-panel .btn-download:hover { border-color: var(--accent); background: var(--accent-dim); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 12px 22px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1000;
+    white-space: nowrap;
+  }
+
+  .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Log */
+  .log { margin-top: 24px; animation: fadeUp 0.6s 0.45s ease both; }
+  .log .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 10px; }
+
+  .log-entries {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'DM Mono', 'SF Mono', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text-muted);
+  }
+
+  .log-entries .entry-success { color: var(--accent); }
+  .log-entries .entry-error { color: var(--danger); }
+  .log-entries .entry-info { color: var(--text-muted); }
+  .log-entries .entry-warn { color: #f4c85c; }
+  .log-entries .entry-spacer { height: 4px; }
+
+  .log-entries::-webkit-scrollbar { width: 4px; }
+  .log-entries::-webkit-scrollbar-track { background: transparent; }
+  .log-entries::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+
+<div class="container">
+  <header>
+    <div class="badge"><span class="dot"></span> Web Share API</div>
+    <h1>Share <em>dynamic</em> images,<br>natively</h1>
+    <p class="subtitle">Generate an image from canvas or fetch one<br>from a server, then share via the native share sheet.</p>
+  </header>
+
+  <div class="status-bar" id="statusBar">
+    <div class="icon">⏳</div>
+    <div><div class="label">Checking browser support…</div></div>
+  </div>
+
+  <div class="status-bar warning" id="iframeWarning" style="display:none;">
+    <div class="icon">🔒</div>
+    <div>
+      <div class="value">Running inside an iframe — web-share permission likely blocked</div>
+      <div class="label">Download this file and open directly in Chrome to test</div>
+    </div>
+  </div>
+
+  <div class="status-spacer"></div>
+
+  <!-- Source 1: Canvas -->
+  <div class="source-section">
+    <div class="section-label">Source 1 — Canvas Generated</div>
+    <div class="canvas-wrap">
+      <canvas id="demoCanvas" width="480" height="240"></canvas>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary active" onclick="drawPattern('waves', this)">Waves</button>
+      <button class="btn-secondary" onclick="drawPattern('grid', this)">Grid</button>
+      <button class="btn-secondary" onclick="drawPattern('circles', this)">Circles</button>
+      <button class="btn-go" onclick="shareFromCanvas()">Share This ↑</button>
+    </div>
+  </div>
+
+  <div class="or-divider"><span>or</span></div>
+
+  <!-- Source 2: Fetch from URL -->
+  <div class="source-section">
+    <div class="section-label">Source 2 — Fetched from Server</div>
+    <p class="fetch-info">
+      Simulates fetching from an API. Uses <code>fetch()</code> → <code>response.blob()</code> → <code>new File([blob])</code> to build a shareable file entirely in JS.
+    </p>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="fetchAndShare('https://picsum.photos/600/400')">Random Photo</button>
+      <button class="btn-secondary" onclick="fetchAndShare('https://picsum.photos/600/400?grayscale')">Grayscale</button>
+      <button class="btn-secondary" onclick="fetchAndShare('https://picsum.photos/600/400?blur=2')">Blurred</button>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-area" id="previewArea" style="display:none;">
+    <div class="preview-card">
+      <img id="previewImg" alt="Preview">
+      <div class="preview-meta">
+        <div class="file-info">
+          <span class="filename" id="fileName">—</span>
+          <span class="filesize" id="fileSize">—</span>
+        </div>
+        <button class="btn-remove" onclick="clearImage()" title="Remove">✕</button>
+      </div>
+    </div>
+    <button class="btn-share" id="shareBtn" onclick="shareCurrentFile()">
+      <span class="shimmer"></span>
+      <span>📤</span> Share Image Again
+    </button>
+  </div>
+
+  <!-- Fallback -->
+  <div class="fallback-panel" id="fallbackPanel" style="display:none;">
+    <div class="panel-title">⚠️ Fallback Mode</div>
+    <p>File sharing isn't available in this context. You can download the image and share it manually.</p>
+    <a class="btn-download" id="downloadLink" href="#" download="shared-image.png">⬇ Download Image</a>
+  </div>
+
+  <!-- Log -->
+  <div class="log">
+    <div class="section-label">Event Log</div>
+    <div class="log-entries" id="logEntries"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ─── State ───
+  let currentFile = null;
+
+  const isIframe = window.self !== window.top;
+  const hasShare = !!navigator.share;
+  const hasCanShare = !!navigator.canShare;
+  const canShareFiles = (() => {
+    if (!navigator.canShare) return false;
+    const testFile = new File(['x'], 'test.png', { type: 'image/png' });
+    try { return navigator.canShare({ files: [testFile] }); }
+    catch { return false; }
+  })();
+
+  // ─── Diagnostics ───
+  log('Running diagnostics…', 'info');
+  log(`  iframe: ${isIframe ? 'YES — embedded' : 'no — top-level'}`, isIframe ? 'warn' : 'success');
+  log(`  protocol: ${location.protocol}`, location.protocol === 'https:' ? 'success' : 'warn');
+  log(`  navigator.share: ${hasShare}`, hasShare ? 'success' : 'error');
+  log(`  navigator.canShare: ${hasCanShare}`, hasCanShare ? 'success' : 'error');
+  log(`  canShare({ files }): ${canShareFiles}`, canShareFiles ? 'success' : 'error');
+  logSpacer();
+
+  // ─── Status bar ───
+  const statusBar = document.getElementById('statusBar');
+  if (canShareFiles) {
+    statusBar.className = 'status-bar supported';
+    statusBar.innerHTML = `
+      <div class="icon">✓</div>
+      <div>
+        <div class="value">File sharing supported — ready to go</div>
+        <div class="label">navigator.canShare({ files }) → true</div>
+      </div>`;
+    log('Ready to share files natively ✓', 'success');
+  } else if (hasShare) {
+    statusBar.className = 'status-bar unsupported';
+    statusBar.innerHTML = `
+      <div class="icon">◐</div>
+      <div>
+        <div class="value">Partial — share() exists but files blocked</div>
+        <div class="label">Fallback to download active</div>
+      </div>`;
+    log('share() exists but file sharing is blocked — fallback active', 'error');
+  } else {
+    statusBar.className = 'status-bar unsupported';
+    statusBar.innerHTML = `
+      <div class="icon">✕</div>
+      <div>
+        <div class="value">Web Share API not available</div>
+        <div class="label">Fallback to download active</div>
+      </div>`;
+    log('Web Share API not available — fallback active', 'error');
+  }
+
+  if (isIframe && !canShareFiles) {
+    document.getElementById('iframeWarning').style.display = 'flex';
+    log('Iframe detected without web-share permission. Save this HTML and open it directly to test.', 'warn');
+  }
+
+  logSpacer();
+  drawPattern('waves');
+
+  // ─── Image handling ───
+  function setImage(file) {
+    currentFile = file;
+    const url = URL.createObjectURL(file);
+    document.getElementById('previewImg').src = url;
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('fileSize').textContent = formatBytes(file.size);
+    document.getElementById('previewArea').style.display = '';
+    updateFallbackLink(url, file.name);
+  }
+
+  function clearImage() {
+    currentFile = null;
+    document.getElementById('previewArea').style.display = 'none';
+    document.getElementById('fallbackPanel').style.display = 'none';
+    log('Image cleared', 'info');
+  }
+
+  // ─── Source 1: Canvas ───
+  function drawPattern(type, btn) {
+    if (btn) {
+      btn.closest('.btn-row').querySelectorAll('.btn-secondary').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    const canvas = document.getElementById('demoCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const time = Date.now() * 0.001;
+
+    if (type === 'waves') {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#0e0e10');
+      grad.addColorStop(1, '#1a1a2e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.strokeStyle = `hsla(${75 + i * 12}, 80%, 65%, ${0.15 + i * 0.08})`;
+        ctx.lineWidth = 2;
+        for (let x = 0; x <= w; x += 4) {
+          const y = h / 2 + Math.sin(x * 0.015 + i * 0.8 + time) * (30 + i * 12) + (i - 3) * 18;
+          x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    } else if (type === 'grid') {
+      ctx.fillStyle = '#0e0e10';
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 40) {
+        for (let y = 0; y < h; y += 40) {
+          const dist = Math.hypot(x - w/2, y - h/2);
+          const size = Math.max(2, 16 - dist * 0.04);
+          ctx.fillStyle = `hsla(75, 70%, 60%, ${Math.max(0.1, 1 - dist / 300)})`;
+          ctx.beginPath();
+          ctx.roundRect?.(x - size/2, y - size/2, size, size, 3) ?? ctx.rect(x - size/2, y - size/2, size, size);
+          ctx.fill();
+        }
+      }
+    } else if (type === 'circles') {
+      ctx.fillStyle = '#0e0e10';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 12; i >= 1; i--) {
+        ctx.beginPath();
+        ctx.arc(w/2, h/2, i * 18, 0, Math.PI * 2);
+        ctx.strokeStyle = `hsla(${75 + i * 8}, 75%, 60%, ${0.08 + (12 - i) * 0.04})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        if (i % 3 === 0) { ctx.fillStyle = `hsla(75, 80%, 65%, 0.04)`; ctx.fill(); }
+      }
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2 + time;
+        ctx.beginPath();
+        ctx.arc(w/2 + Math.cos(angle) * 90, h/2 + Math.sin(angle) * 90, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#c8f45c';
+        ctx.fill();
+      }
+    }
+  }
+
+  function shareFromCanvas() {
+    const canvas = document.getElementById('demoCanvas');
+    log('canvas.toBlob() → new File() …', 'info');
+    canvas.toBlob(blob => {
+      const file = new File([blob], 'canvas-artwork.png', { type: 'image/png' });
+      log(`Created File from canvas: ${formatBytes(blob.size)}`, 'success');
+      setImage(file);
+      doShare(file);
+    }, 'image/png');
+  }
+
+  // ─── Source 2: Fetch ───
+  async function fetchAndShare(url) {
+    log(`fetch("${url}") …`, 'info');
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const ext = blob.type.split('/')[1] || 'jpg';
+      const file = new File([blob], `server-image.${ext}`, { type: blob.type });
+      log(`Fetched: ${formatBytes(blob.size)}, ${blob.type}`, 'success');
+      setImage(file);
+      doShare(file);
+    } catch (err) {
+      log(`Fetch failed: ${err.message}`, 'error');
+      showToast('Failed to fetch image');
+    }
+  }
+
+  // ─── Share ───
+  async function doShare(file) {
+    log(`Sharing: ${file.name} …`, 'info');
+
+    if (canShareFiles) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: 'Shared Image',
+          text: 'Check out this image!'
+        });
+        log('Share completed ✓', 'success');
+        showToast('Shared successfully!');
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          log('Share cancelled by user', 'info');
+          showToast('Share cancelled');
+        } else {
+          log(`Share error: ${err.name} — ${err.message}`, 'error');
+          showToast('Share failed — see log');
+        }
+      }
+    } else {
+      log('File sharing unavailable — showing download fallback', 'warn');
+      document.getElementById('fallbackPanel').style.display = '';
+      showToast('Use download button to share manually');
+    }
+  }
+
+  function shareCurrentFile() {
+    if (currentFile) doShare(currentFile);
+  }
+
+  // ─── Helpers ───
+  function updateFallbackLink(url, name) {
+    const link = document.getElementById('downloadLink');
+    link.href = url;
+    link.download = name || 'shared-image.png';
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function log(msg, type = 'info') {
+    const el = document.getElementById('logEntries');
+    const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    const div = document.createElement('div');
+    div.className = `entry-${type}`;
+    div.textContent = `[${time}] ${msg}`;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function logSpacer() {
+    const el = document.getElementById('logEntries');
+    const div = document.createElement('div');
+    div.className = 'entry-spacer';
+    el.appendChild(div);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('visible');
+    setTimeout(() => t.classList.remove('visible'), 2500);
+  }
+</script>
+</body>
+</html>
